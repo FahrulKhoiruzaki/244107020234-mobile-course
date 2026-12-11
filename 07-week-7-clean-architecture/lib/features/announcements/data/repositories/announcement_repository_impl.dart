@@ -6,8 +6,7 @@ import '../models/announcement_model.dart';
 typedef AnnouncementRowsLoader = Future<List<Map<String, dynamic>>> Function();
 
 class AnnouncementRepositoryImpl implements AnnouncementRepository {
-  const AnnouncementRepositoryImpl({required AnnouncementRowsLoader loadRows})
-    : _loadRows = loadRows;
+  const AnnouncementRepositoryImpl({required this._loadRows});
 
   final AnnouncementRowsLoader _loadRows;
 

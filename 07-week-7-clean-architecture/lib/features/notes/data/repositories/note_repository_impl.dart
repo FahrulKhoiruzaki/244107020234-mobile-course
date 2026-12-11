@@ -6,8 +6,7 @@ import '../../domain/repositories/note_repository.dart';
 import '../models/note_model.dart';
 
 class NoteRepositoryImpl implements NoteRepository {
-  NoteRepositoryImpl({required Future<Database> Function() openDb})
-    : _openDb = openDb;
+  NoteRepositoryImpl({required this._openDb});
 
   final Future<Database> Function() _openDb;
 

@@ -1,235 +1,474 @@
 # Week 7 — Clean Architecture
 
-Implementasi praktikum Clean Architecture berdasarkan [Codelab Week 7](https://jti-polinema.github.io/flutter-codelab/07-minggu-7-clean-architecture/index.html#1).
+## Identitas
 
-## Ringkasan final Step 8
+- **Nama:** Fahrul Khoiruzaki
+- **NIM:** 244107020234
+- **Kelas/Mata Kuliah:** Pemrograman Mobile — Semester 5
+- **Materi resmi:** [Codelab Week 7 — Clean Architecture](https://jti-polinema.github.io/flutter-codelab/07-minggu-7-clean-architecture/index.html#1)
 
-Tujuan project ini adalah memisahkan aturan bisnis dari detail Flutter, SQLite, Dio, JSON, dan storage melalui struktur feature-first Clean Architecture. Hasil implementasi mencakup pemisahan Domain/Data untuk `notes`, wiring Presentation/DI dengan Riverpod, feature kedua `announcements` berbasis cache lokal, pure date/route helpers, typed failure boundary, dan fake-based use-case tests.
+## Deskripsi dan tujuan pembelajaran
 
-Arah dependensi final:
+Week 7 menerapkan Clean Architecture pada project catatan offline-first (baseline Week 5) melalui refactoring bertahap: pemisahan layer, kontrak repository, use case, dependency injection, fake testing, dan verifikasi dependency rule.
+
+Tujuan pembelajaran:
+
+1. Memahami konsep SOLID dan Clean Architecture.
+2. Mengaudit project lama terhadap pelanggaran layer.
+3. Memisahkan Domain dan Data per fitur.
+4. Menghubungkan Presentation melalui Dependency Injection.
+5. Mengevaluasi proposal AI (AI Challenge) secara kritis.
+6. Merefactor fitur kedua, memperluas testing, dan menangani error umum.
+7. Menyusun dokumentasi, refleksi, dan referensi final.
+
+## Project sumber dan teknologi
+
+- **Project sumber:** `05-week-5-local-storage-offline-first` (offline notes: SQLite, cache-first sync, tema gelap). Folder Week 5 dan Week 6 **tidak diubah**; keduanya hanya dibaca sebagai referensi.
+- **Target implementasi:** `07-week-7-clean-architecture/`.
+- **Teknologi:** Flutter 3.47.2 / Dart 3.13.2, Riverpod 3.4 (`flutter_riverpod`), go_router, sqflite, shared_preferences, dio (legacy seam), flutter_test.
+- **Metadata runnable lokal:** folder ini tidak memiliki `pubspec.yaml` di repository, sehingga metadata Flutter (`pubspec.yaml`, `analysis_options.yaml`, `.gitignore`, `.metadata`, runner `macos/`) dibuat secara **lokal saja** untuk menjalankan `flutter analyze`, `flutter test`, dan aplikasi. File-file tersebut **tidak ikut commit** sesuai aturan penyimpanan.
+
+## Status tujuh praktikum
+
+| Praktikum | Isi | Status |
+|---|---|---|
+| 1 | Konsep SOLID dan Clean Architecture | Selesai — dokumentasi |
+| 2 | Audit layer project lama | Selesai — dokumentasi |
+| 3 | Domain dan Data per fitur (`notes`) | Selesai — implementasi |
+| 4 | Presentation, DI, dan verifikasi | Selesai — implementasi |
+| 5 | AI Challenge | Selesai — dokumentasi |
+| 6 | Refactoring fitur kedua, testing, error umum | Selesai — implementasi |
+| 7 | Tugas utama, refleksi, referensi | Selesai — dokumentasi + verifikasi runtime nyata |
+
+---
+
+# PRAKTIKUM 1 — Konsep SOLID dan Clean Architecture
+
+Dokumen asli tahap ini tersimpan di history Week 5: [`05-week-5-local-storage-offline-first/docs/clean-architecture-concepts.md`](../05-week-5-local-storage-offline-first/docs/clean-architecture-concepts.md). Ringkasannya dipertahankan di sini.
+
+## SOLID dalam konteks project
+
+- **Single Responsibility Principle** — satu class, satu alasan berubah. Sebelum refactor, `Note` di `lib/data/local/note.dart` sekaligus menjadi objek bisnis, mapper SQLite (`fromMap`/`toMap`), dan pemilik nama kolom (`updated_at`). Setelah refactor, entity `Note` (domain) hanya membawa data bisnis, sedangkan `NoteModel` (data) menangani mapping.
+- **Open/Closed Principle** — perilaku diperluas lewat abstraksi, bukan dengan memodifikasi kode stabil. Menambah repository fake untuk testing tidak mengubah use case `GetNotes`; cukup membuat implementasi baru dari kontrak `NoteRepository`.
+- **Liskov Substitution Principle** — implementasi pengganti harus memenuhi kontrak. `FakeNoteRepository implements NoteRepository` di `test/get_notes_test.dart` dapat menggantikan `NoteRepositoryImpl` tanpa mengubah perilaku `GetNotes` — inilah bukti LSP yang diuji langsung oleh unit test.
+- **Interface Segregation Principle** — kontrak dibuat secukupnya. `NoteRepository` hanya mendeklarasikan `fetchNotes` dan `addNote`; consumer (provider) tidak dipaksa bergantung pada operasi CRUD/sync legacy yang tidak dipakai.
+- **Dependency Inversion Principle** — high-level module bergantung pada abstraksi. `GetNotes` bergantung pada `NoteRepository` (abstraksi di domain), bukan pada `NoteRepositoryImpl` atau SQLite.
+
+SOLID dipakai sebagai panduan mengurangi coupling, bukan alasan membuat abstraksi sebanyak mungkin (lihat diskusi over-engineering di Refleksi poin 3).
+
+## Separation of Concerns dan tiga layer
+
+- **Presentation Layer** — page, widget, provider/notifier, routing. Contoh di project ini: `NotesPage`, `NoteTile`, `notes_providers.dart`. Presentation membaca state, mengirim event pengguna, dan menampilkan loading/error/data. Presentation **tidak** membuka database, memanggil Dio, atau mem-parsing JSON.
+- **Domain Layer** — entity, repository interface, use case, failure vocabulary. Contoh: `Note`, `NoteRepository`, `GetNotes`, `Failure`. Domain tidak mengimpor Flutter, Dio, SQLite, Firebase, atau shared_preferences — diverifikasi dengan scan `rg` (lihat bagian Tiga Grep Verifikasi).
+- **Data Layer** — model, repository implementation, database/HTTP/storage adapter. Contoh: `NoteModel`, `NoteRepositoryImpl`, `AnnouncementModel`, `AnnouncementRepositoryImpl`. Mapping `fromMap`/`toMap`, nama kolom, dan parsing tanggal ISO-8601 hanya hidup di sini.
+
+## Dependency Rule
+
+Dependensi hanya boleh mengarah ke dalam (menuju domain):
 
 ```text
-presentation → domain ← data
+presentation ──depends on──▶ domain ◀──implements── data
 ```
 
-- **Presentation:** page, widget, provider, loading/error/empty/data state, retry, dan refresh.
-- **Domain:** entity, repository contract, use case, dan failure vocabulary; tidak mengimpor infrastructure.
-- **Data:** model, mapping, repository implementation, cache/database/API adapter.
-- **Composition boundary:** provider Riverpod merakit implementation Data dan dependency legacy yang masih menjadi compatibility seam.
+Domain tidak mengetahui siapa yang memanggilnya dan tidak mengetahui bagaimana data disimpan. Data mengimplementasikan kontrak domain. Presentation memakai kontrak/use case domain.
 
-### Fitur utama
+## Feature-first vs Layer-first
 
-1. `notes`: entity `Note`, `NoteRepository`, `GetNotes`, `NoteModel`, `NoteRepositoryImpl`, `NotesPage`, dan provider feature.
-2. `announcements`: entity/model/repository/use case/provider/page typed yang membaca cache `cached_posts` melalui adapter lokal. Ini bukan klaim integrasi backend announcements.
-3. Pure helpers: `formatDate`, `normalizeRoute`, dan `parseRouteId` di `lib/core/format.dart`.
-4. Compatibility: route `/posts` tetap tersedia dan mengarah ke typed `AnnouncementsPage`; legacy CRUD/sync dipertahankan secara bertahap.
+- **Feature-first:** `features/notes/{domain,data,presentation}` — batas fitur mudah ditemukan, dikembangkan, dan diuji.
+- **Layer-first:** semua entity di `domain/entities/` global, semua page di `presentation/pages/` global — masih masuk akal untuk project sangat kecil.
 
-### Stack teknologi
+Project ini memakai **feature-first** karena ada lebih dari satu fitur (`notes`, `announcements`) dan batas antar fitur perlu eksplisit.
 
-Flutter/Dart source, Riverpod untuk provider dan DI, SQLite/sqflite serta Dio pada compatibility/data seam existing, GoRouter untuk routing, dan fake repository untuk pengujian Domain. Tidak ada dependency atau konfigurasi baru yang ditambahkan pada Step 8.
+## Entity vs Model
 
-### Status seluruh tahap
+- **Entity** = objek bisnis murni. `Note` hanya punya `id`, `title`, `body`, `updatedAt`, `dirty`. Tidak ada `toMap`/`fromMap`/`toJson`, tidak ada nama kolom SQLite.
+- **Model** = representasi persistence/transport. `NoteModel` punya `fromMap`/`toMap` (kolom `updated_at`, `dirty` sebagai integer 1/0, tanggal ISO-8601) dan `toEntity()` untuk konversi ke domain.
 
-| Tahap | Step | Status |
-|---|---:|---|
-| Tahap 1 | Step 1–2 — konsep SOLID/Clean Architecture | Selesai — dokumentasi |
-| Tahap 2 | Step 3 — audit project lama | Selesai — dokumentasi |
-| Tahap 3 | Step 4 — Domain/Data notes | Selesai — implementasi |
-| Tahap 4 | Step 5 — Presentation/DI notes | Selesai — implementasi |
-| Tahap 5 | Step 6 — AI Challenge | Selesai — dokumentasi |
-| Tahap 6 | Step 7 — announcements, helpers, failure, tests | Selesai — implementasi |
-| Tahap 7 | Step 8 — finalisasi, refleksi, evidence | Selesai — dokumentasi |
+## Repository: Interface vs Implementation
 
-Rincian final ada di [Step 8 — Finalisasi](docs/step-8-finalization.md) dan [Refleksi](docs/reflection.md). Step 8 adalah tahap terakhir; tidak ada tahap/codelab lanjutan yang dimulai.
+Interface (`abstract interface class NoteRepository`) berada di **domain**; implementation (`NoteRepositoryImpl`) berada di **data**. Dengan susunan ini test dapat memalsukan repository tanpa SQLite (dibuktikan oleh `get_notes_test.dart`).
 
-### Cara menjalankan dan status runtime
+## Use Case
 
-Target ini belum merupakan checkout Flutter runnable karena tidak memiliki `pubspec.yaml`, `pubspec.lock`, atau metadata dependency. Runbook berikut bersifat conditional untuk project resmi yang lengkap:
+Use case adalah entry point operasi bisnis yang bernama jelas, misalnya `GetNotes`. Dipakai selektif: hanya untuk operasi yang menjadi boundary yang benar-benar dipakai dan diuji. Tidak dibuat use case satu-baris untuk setiap method CRUD legacy (alasan lengkap di Refleksi poin 2–3).
 
-```bash
-cd 07-week-7-clean-architecture
-flutter pub get
-flutter analyze
-flutter test
-flutter run
+## Dependency Injection
+
+DI berarti dependency diberikan dari luar, bukan dibuat di dalam class. Di project ini Riverpod menjadi composition root:
+
+```text
+notesProvider → GetNotes → NoteRepository (interface) → NoteRepositoryImpl → openNotesDb → SQLite
 ```
 
-`flutter analyze` aktual **BLOCKED/FAIL** dengan exit `1` karena package URI tidak dapat di-resolve. `flutter test` aktual **BLOCKED/FAIL** dengan exit `1` dan output `Error: No pubspec.yaml file found.`. Jangan membaca command conditional di atas sebagai hasil PASS.
+Widget hanya membaca state dari provider; pembuatan implementasi konkret terjadi di provider (composition boundary), bukan di widget.
 
-### Hasil, trade-off, dan batasan
+---
 
-- Pure Core/Domain analyze: **PASS**, `No issues found!`.
-- Fake success/failure tests tersedia pada `get_notes_test.dart` dan `get_announcements_test.dart`; eksekusi Flutter test blocked oleh metadata.
-- Tiga boundary scan resmi terdokumentasi di [Step 8](docs/step-8-finalization.md) dan [Step 7](docs/step-7-refactoring-testing.md). Check entity mencocokkan `dirty` sebagai business state yang sah; check presentation mencocokkan concrete repository pada provider composition boundary yang disengaja.
-- Use case dipakai selektif untuk read boundary yang diuji; tidak dibuat class satu-baris untuk seluruh CRUD/sync legacy.
-- Cache seam dan route lama dipertahankan untuk mengurangi risiko behavior change, dengan konsekuensi migrasi belum menyapu seluruh legacy path.
-- Manual test sekitar lima menit, verifikasi behavior unchanged, dan screenshot UI before/after **BLOCKED** karena target tidak runnable. Folder existing `screenshot/` kosong; kriteria resmi `screenshots/` belum terpenuhi. Tidak ada placeholder atau screenshot Week 6 yang direlabel.
+# PRAKTIKUM 2 — Audit Layer Project Lama
 
-### Referensi
+Dokumen asli: [`05-week-5-local-storage-offline-first/docs/architecture-audit.md`](../05-week-5-local-storage-offline-first/docs/architecture-audit.md). Isi utamanya dipertahankan di sini.
 
-- [Codelab Clean Architecture Week 7](https://jti-polinema.github.io/flutter-codelab/07-minggu-7-clean-architecture/index.html#1)
-- [Flutter App Architecture Guide](https://docs.flutter.dev/app-architecture/guide)
-- [Robert C. Martin — The Clean Architecture](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html)
-- [Riverpod Providers](https://riverpod.dev/docs/concepts/providers)
-- [Dart Records](https://dart.dev/language/records)
-- [fpdart](https://pub.dev/packages/fpdart)
-- [GoRouter](https://go_router.dev/)
-- [Learn Dart in Y Minutes](https://learnxinyminutes.com/docs/dart/)
-- Path slide lokal yang dicantumkan Codelab, `../00-slides/Week_07_Clean_Architecture.html`, tidak tersedia pada checkout ini.
+## Pemetaan file lama (sebelum refactor)
 
-## Mapping awal → hasil final
-
-| Area awal | Masalah/tanggung jawab | Hasil final |
+| File | Layer saat itu | Masalah |
 |---|---|---|
-| `lib/data/local/note.dart` | Entity bercampur mapping SQLite | Entity Domain `Note` dan `NoteModel` Data |
-| `lib/data/repositories/note_repository.dart` | Kontrak dan implementasi bercampur | `NoteRepository` di Domain dan `NoteRepositoryImpl` di Data |
-| `lib/data/providers.dart` | DI, state, client, dan repository legacy bercampur | Compatibility seam; provider feature menjadi boundary baru |
-| `lib/pages/note_detail_page.dart` | Formatting tanggal berada di UI | Menggunakan pure `formatDate` |
-| `lib/pages/posts_page.dart` | Merender `Map<String, dynamic>` mentah | Wrapper compatibility menuju typed `AnnouncementsPage` |
-| `lib/data/sync.dart` | Dio, SQLite, JSON, cache-first, orchestration bercampur | Dipakai melalui injected cache loader |
-| `features/notes` dan `features/announcements` | Feature-first belum tersedia | Domain/Data/Presentation dan provider wiring terdokumentasi/terimplementasi sesuai scope |
+| `lib/main.dart` | Presentation/composition | Routing, root app, dan wiring provider tercampur via `data/providers.dart` |
+| `lib/pages/note_detail_page.dart` | Presentation | Formatting `updatedAt.toLocal()` di UI |
+| `lib/pages/posts_page.dart` | Presentation | Merender `Map<String, dynamic>` mentah dari cache |
+| `lib/pages/settings_page.dart` | Presentation | Bergantung langsung pada `data/providers.dart` |
+| `lib/widgets/note_tile.dart` | Presentation | Mengimpor tipe dari `data/local/note.dart` (entity+mapper tercampur) |
+| `lib/data/local/db.dart` | Data | Buka SQLite + definisi schema (sesuai layer, tapi belum dibungkus data source fitur) |
+| `lib/data/local/note.dart` | Data/domain tercampur | `Note` berisi field bisnis + `toMap`/`fromMap` + nama kolom + parsing tanggal |
+| `lib/data/prefs.dart` | Data | Storage tanpa kontrak domain |
+| `lib/data/repositories/note_repository.dart` | Data, kontrak+impl tercampur | Class konkret query/insert/update/delete sekaligus menjadi kontrak |
+| `lib/data/providers.dart` | DI/state di layer data | Provider membuat `PrefsRepository()`, `NoteRepository()`, `Dio` konkret; mengembalikan raw map untuk posts |
+| `lib/data/sync.dart` | Data/infrastruktur | Dio + SQLite + JSON + cache-first + orchestration tercampur |
+| `test/note_test.dart` | Test | `FakeNoteRepository` mewarisi repository SQLite konkret |
 
-Mapping lengkap dan alasan keputusan ada di [Step 8 — Finalisasi](docs/step-8-finalization.md); audit awal ada di [architecture-audit.md](../05-week-5-local-storage-offline-first/docs/architecture-audit.md).
+## Tiga pencarian `rg` pada project lama
 
-## Tiga boundary scan resmi
+1. **Akses DB/API/storage dari presentation:**
 
-Dijalankan dari repository root; exit `1` berarti tidak ada kecocokan dan exit `0` berarti ada kecocokan yang harus diinterpretasikan.
+   ```bash
+   rg 'Dio\(|http\.|openDatabase|SharedPreferences\.getInstance|FlutterSecureStorage' lib/pages lib/widgets
+   ```
 
-```bash
-rg -n "import 'package:(flutter|dio|sqflite|firebase|shared_preferences)'" \
-  07-week-7-clean-architecture/lib/core \
-  07-week-7-clean-architecture/lib/features/*/domain
-# rg_domain_core_exit=1 — tidak ada output
-```
+   Hasil: tidak ada output — boundary langsung sudah cukup baik, tetapi pages tetap mengimpor `data/providers.dart`.
 
-```bash
-rg -n "(fromMap|toMap|fromJson|toJson|updated_at|dirty)" \
-  07-week-7-clean-architecture/lib/features/*/domain/entities
-# exit=0 — hanya field business state `dirty` pada Note; tidak ada mapping method/kolom updated_at
-```
+2. **Parsing JSON / formatting tanggal di presentation:**
 
-```bash
-rg -n "(Dio\(|openDatabase|getDatabasesPath|FlutterSecureStorage|SharedPreferences\.getInstance|jsonDecode|NoteRepositoryImpl|openNotesDb|readCachedPosts)" \
-  07-week-7-clean-architecture/lib/features/*/presentation \
-  07-week-7-clean-architecture/lib/pages \
-  07-week-7-clean-architecture/lib/widgets
-# exit=0 — NoteRepositoryImpl/openNotesDb hanya pada provider composition boundary; bukan page/widget
-```
+   ```bash
+   rg 'DateFormat|jsonDecode|\.toIso8601String' lib/pages lib/widgets
+   ```
 
-## Status tahap
+   Hasil: tidak ada output. Catatan: `note_detail_page.dart:29` memakai `value.updatedAt.toLocal()` — tidak tertangkap pola di atas, tetap dicatat sebagai kandidat refactor (kemudian diekstrak ke `core/format.dart`).
 
-### Tahap 3 — Step 4: Domain dan Data per feature
+3. **Instansiasi repository/client manual:** perintah codelab menargetkan `lib/providers` yang tidak ada di project ini (`rg: lib/providers: No such file or directory`), sehingga disesuaikan:
 
-**Status:** selesai pada scope Domain dan Data untuk feature `notes`.
+   ```bash
+   rg 'Repository\(|Dio\(BaseOptions' lib/pages lib/widgets lib/data/providers.dart
+   ```
 
-Project target tahap ini adalah folder `07-week-7-clean-architecture/`. Baseline source dan test berasal dari project Week 5 offline-first. Pada akhir Tahap 3, refactoring presentation, provider, dan Dependency Injection belum dilakukan karena termasuk scope Step 5 / Tahap 4. Tahap berikutnya kini sudah didokumentasikan di bawah.
+   Hasil aktual:
 
-Dokumentasi implementasi: [Step 4 — Domain dan Data per feature](docs/step-4-domain-data.md)
+   ```text
+   lib/data/providers.dart:final prefsRepositoryProvider = Provider<PrefsRepository>((ref) => PrefsRepository());
+   lib/data/providers.dart:final noteRepositoryProvider = Provider<NoteRepository>((ref) => NoteRepository());
+   lib/data/providers.dart:  return Dio(BaseOptions(
+   ```
 
-## Struktur target yang ditambahkan
+   Instansiasi konkret ada di provider (bukan widget) — menjadi kandidat pemisahan DI.
+
+## Tabel temuan → rencana (ringkas)
+
+| ID | Temuan | Rencana | Status final |
+|---|---|---|---|
+| A-01 | Entity tercampur mapping SQLite | Entity domain murni + `NoteModel` di data | ✅ Selesai |
+| A-02 | Kontrak+implementasi tercampur | `NoteRepository` (domain) + `NoteRepositoryImpl` (data) | ✅ Selesai |
+| A-03 | Mapping di repository | Mapping pindah ke `NoteModel.toEntity` | ✅ Selesai |
+| A-04 | Format tanggal di UI | Pure `formatDate` di `core/format.dart` | ✅ Selesai |
+| A-05 | Widget impor tipe data/local | Widget menerima entity domain | ✅ Selesai |
+| A-06 | Page bergantung `data/providers.dart` | Provider fitur sebagai boundary | ✅ Selesai (compatibility seam dipertahankan) |
+| A-07 | Page render raw map posts | Typed `AnnouncementsPage` + model | ✅ Selesai (Praktikum 6) |
+| A-08 | Provider buat implementasi konkret | Wiring dipusatkan di provider fitur | ✅ Selesai |
+| A-09 | File provider campur DI+state | Provider dipisah per fitur | ✅ Selesai |
+| A-10 | Sync campur Dio/SQLite/JSON | Dipakai via injected cache loader | ✅ Selesai (seam) |
+| A-11 | Fake mewarisi repo konkret | Fake `implements` kontrak domain | ✅ Selesai |
+| A-12 | Sync menerima repo konkret | Dipertahankan sebagai seam bertahap | ⚠️ Dipertahankan (trade-off) |
+
+## Struktur folder target (hasil akhir)
 
 ```text
 lib/
 ├── core/
-│   └── failures.dart
-└── features/
-    └── notes/
-        ├── domain/
-        │   ├── entities/note.dart
-        │   ├── repositories/note_repository.dart
-        │   └── usecases/get_notes.dart
-        └── data/
-            ├── models/note_model.dart
-            └── repositories/note_repository_impl.dart
+│   ├── failures.dart        # Failure, LocalFailure, NetworkFailure
+│   └── format.dart          # formatDate, normalizeRoute, parseRouteId (pure)
+├── data/                    # legacy seam Week 5 (db, prefs, sync, providers lama)
+├── features/
+│   ├── notes/
+│   │   ├── domain/    entities/  repositories/  usecases/
+│   │   ├── data/      models/    repositories/
+│   │   └── presentation/ pages/  providers/
+│   └── announcements/
+│       ├── domain/    entities/  repositories/  usecases/
+│       ├── data/      models/    repositories/
+│       └── presentation/ pages/  providers/
+├── pages/                   # note_detail, posts (wrapper), settings (compat)
+├── widgets/note_tile.dart
+└── main.dart                # composition root + router + theme
 ```
 
-Arah dependensi yang dijaga:
+---
+
+# PRAKTIKUM 3 — Domain dan Data per Fitur
+
+Dokumen asli: [`docs/step-4-domain-data.md`](docs/step-4-domain-data.md).
+
+## Yang diimplementasikan (feature `notes`)
+
+1. **Failure** (`lib/core/failures.dart`) — `sealed class Failure` dengan `LocalFailure` dan `NetworkFailure`; repository tidak membocorkan exception mentah:
+
+   ```dart
+   sealed class Failure {
+     const Failure(this.message);
+     final String message;
+   }
+   ```
+
+2. **Entity** (`features/notes/domain/entities/note.dart`) — data bisnis murni: `id`, `title`, `body`, `updatedAt`, `dirty`. Tanpa `toMap`/`fromMap`, tanpa import infrastruktur.
+
+3. **Repository interface** (`domain/repositories/note_repository.dart`) — memakai Dart records agar sukses/gagal eksplisit:
+
+   ```dart
+   abstract interface class NoteRepository {
+     Future<({List<Note> notes, Failure? failure})> fetchNotes();
+     Future<({Note? note, Failure? failure})> addNote({required String title, String body = ''});
+   }
+   ```
+
+4. **Use case** (`domain/usecases/get_notes.dart`) — `GetNotes` sebagai entry point read.
+
+5. **Model + mapping** (`data/models/note_model.dart`) — `fromMap`/`toMap` untuk kolom `updated_at` (ISO-8601) dan `dirty` (int 1/0), `toEntity()` untuk konversi. Fallback aman: tipe invalid → string kosong/epoch/`false`.
+
+6. **Repository implementation** (`data/repositories/note_repository_impl.dart`) — `NoteRepositoryImpl` menerima `Future<Database> Function() openDb` lewat constructor (testable), query `ORDER BY updated_at DESC`, dan menerjemahkan error SQLite menjadi `LocalFailure` berpesan stabil (`Gagal memuat catatan dari penyimpanan lokal.`).
+
+7. **Pemisahan domain/data + feature-first** — terbukti oleh Check 1 (domain bebas import infrastruktur) dan Check 2 (entity bebas mapping) pada bagian Tiga Grep Verifikasi.
+
+---
+
+# PRAKTIKUM 4 — Presentation, DI, dan Verifikasi
+
+Dokumen asli: [`docs/step-5-presentation-di.md`](docs/step-5-presentation-di.md).
+
+## Provider repository dan use case (DI dengan Riverpod 3.4)
+
+`features/notes/presentation/providers/notes_providers.dart` menjadi composition boundary:
+
+```dart
+final noteRepositoryProvider = Provider<NoteRepository>((ref) {
+  return NoteRepositoryImpl(openDb: openNotesDb);
+});
+
+final getNotesProvider = Provider<GetNotes>((ref) {
+  return GetNotes(ref.watch(noteRepositoryProvider));
+});
+```
+
+`notesProvider` (FutureProvider) memanggil use case dan meneruskan `Failure` typed. Page membaca state tersebut.
+
+## Loading / error / data state
+
+`NotesPage` menampilkan empat state: **loading** (spinner), **error** (pesan + tombol retry via `ref.invalidate`), **empty** (teks kosong), dan **data** (list `NoteTile`). Pull-to-refresh tersedia. `NoteTile` kini menerima entity domain `Note`, bukan tipe dari `data/local`.
+
+## Tiga pemeriksaan dependency rule
+
+Hasil tiga pemeriksaan didokumentasikan di bagian **Tiga Grep Verifikasi** di bawah (dijalankan ulang dan dikonfirmasi pada verifikasi final).
+
+## Verifikasi tahap ini
+
+- `dart format`: 0 changed pada pemeriksaan akhir.
+- Boundary scan presentation/domain: tidak ada pelanggaran.
+- `flutter analyze` dan `flutter test`: pada tahap historis masih **BLOCKED** (tanpa `pubspec.yaml`). Pada verifikasi final (Praktikum 7) keduanya sudah **PASS nyata** — lihat bagian Hasil Verifikasi.
+
+---
+
+# PRAKTIKUM 5 — AI Challenge
+
+Dokumen asli: [`docs/step-6-ai-challenge.md`](docs/step-6-ai-challenge.md).
+
+## Prompt AI
+
+Prompt resmi codelab (ringkas): minta AI mengaudit project `campus_notify` (auth + FCM + pengumuman) dan mengusulkan struktur feature-first Clean Architecture, pemetaan file lama, tanda over-engineering, dan wiring DI Riverpod beserta trade-off. Prompt yang benar-benar dipakai ditajamkan agar AI ter-grounding pada source Week 6 yang nyata ada di repository, tidak mengimplementasi di luar scope, dan tidak mengarang hasil verifikasi.
+
+## Output AI (ringkasan proposal)
+
+AI mengusulkan struktur `app/` + `core/` + `features/auth` dan `features/announcements` lengkap (entity, repository interface, use case `login`/`restore_session`/`logout`, remote data source, repository impl, provider), dengan Riverpod sebagai DI tanpa package tambahan, dan menilai use case wajib untuk alur auth tetapi opsional untuk read sederhana.
+
+## Tabel usulan AI vs keputusan final
+
+| Concern | Usulan AI | Keputusan final | Status | Alasan |
+|---|---|---|---|---|
+| Struktur feature | `features/auth`, `features/announcements` | `features/notes` + `features/announcements` (adapter cache) | Disesuaikan | Target Week 7 adalah project notes; auth Week 6 punya perubahan lokal yang dijaga |
+| Arah dependency | presentation → domain ← data | Sama | Diterima | Sesuai dependency rule |
+| Repository contract di domain | Ya | Ya (`NoteRepository`, `AnnouncementRepository`) | Diterima | Testable via fake |
+| Implementation di data | Ya | Ya | Diterima | Detail SQLite/cache tetap di data |
+| Entity murni, mapping di model | Ya | Ya | Diterima | `updated_at`/`dirty` int tidak bocor ke entity |
+| Granularitas use case | Use case untuk auth; read boleh langsung | `GetNotes`, `GetAnnouncements` saja | Disesuaikan | Hindari use case satu-baris tanpa policy |
+| DI Riverpod | Ya, tanpa package DI | Ya | Diterima | Provider = composition boundary |
+| Composition root `app/` | Tambah `app/` besar | Tidak; `main.dart` + provider fitur cukup | Ditolak | Over-engineering untuk project kecil |
+| Migrasi auth Week 6 | Migrasikan | Tidak dimigrasikan | Ditolak | Kontrak backend tidak terverifikasi; scope Step 6 adalah dokumentasi |
+| Screenshot/verifikasi | Klaim bila runnable | Tidak diklaim sampai benar-benar dijalankan | Disesuaikan | Anti klaim palsu |
+
+## Trade-off dan over-engineering
+
+Proposal AI diterima pada prinsip (dependency direction, kontrak di domain, mapping di model, DI Riverpod, larangan widget membuat repository), tetapi disederhanakan: tanpa struktur `app/` besar, tanpa use case untuk seluruh CRUD, dan compatibility seam dipertahankan. Alasan lengkap tiap keputusan ada di dokumen Step 6 dan Refleksi poin 4.
+
+---
+
+# PRAKTIKUM 6 — Refactoring, Testing, dan Error Umum
+
+Dokumen asli: [`docs/step-7-refactoring-testing.md`](docs/step-7-refactoring-testing.md).
+
+## Clean Architecture pada fitur kedua: `announcements`
+
+Fitur kedua mengikuti pola penuh feature-first (domain → data → presentation), dengan sumber data berupa **adapter cache lokal** `cached_posts` yang sudah ada — secara eksplisit **bukan** klaim integrasi backend:
 
 ```text
-presentation → domain ← data
+AnnouncementsPage → announcementsProvider → GetAnnouncements
+  → AnnouncementRepository → AnnouncementRepositoryImpl → injected loader → cache
 ```
 
-`domain` tidak mengimpor Flutter, Dio, SQLite, Firebase, atau package infrastruktur lain. Mapping SQLite berada di `NoteModel`, sedangkan kontrak repository berada di domain dan implementasinya berada di data.
+- Domain: entity `Announcement`, kontrak `AnnouncementRepository`, use case `GetAnnouncements`.
+- Data: `AnnouncementModel.fromMap` menyerap variasi payload cache; `AnnouncementRepositoryImpl` menerima `AnnouncementRowsLoader` via constructor dan menerjemahkan error menjadi `LocalFailure`.
+- Presentation: `AnnouncementsPage` typed dengan loading/error/empty/data, retry, refresh. Route baru `/announcements`; route lama `/posts` dipertahankan sebagai compatibility wrapper.
 
-## Verifikasi
+## Ekstraksi fungsi murni
 
-- `dart format` pada enam file Domain/Data: **berhasil**, 0 file berubah pada pemeriksaan akhir.
-- Pemeriksaan import infrastruktur pada `lib/core` dan `lib/features/notes/domain`: **berhasil**, tidak ada hasil.
-- `flutter analyze`: **BLOCKED/FAIL**, karena metadata dependency tidak tersedia dan `pubspec.yaml` tidak ada di repository. Output menunjukkan URI package seperti `sqflite`, `path`, `dio`, `flutter_riverpod`, dan `shared_preferences` tidak dapat di-resolve.
-- `flutter test`: belum dapat dijalankan secara valid karena alasan yang sama; tidak diklaim PASS.
-- Screenshot: tidak dibuat. Tidak ada aplikasi yang dapat dijalankan tanpa metadata Flutter/dependency, sehingga tidak ada bukti visual yang boleh diklaim.
+`lib/core/format.dart` (tanpa Flutter/dependency eksternal): `formatDate` (format `dd/MM/yyyy HH:mm` deterministik), `normalizeRoute`, `parseRouteId`. Dipakai oleh `NoteDetailPage` dan router `/note/:id`.
 
-### Tahap 4 — Step 5: Presentation, DI, dan Verifikasi
+## Penanganan Failure
 
-**Status:** selesai pada scope presentation dan Dependency Injection feature `notes`.
+`Failure.toString()` mengembalikan pesan user-facing; provider meneruskan objek `Failure` typed (bukan dibungkus `Exception` generik), sehingga tipe failure tidak hilang sampai UI.
 
-Step 5 menghubungkan halaman daftar catatan dengan `GetNotes`, interface `NoteRepository`, `NoteRepositoryImpl`, dan `openNotesDb` melalui provider Riverpod. `NotesPage` dipindahkan ke `lib/features/notes/presentation/pages/notes_page.dart`; wiring provider berada di `lib/features/notes/presentation/providers/notes_providers.dart`; `NoteTile` menggunakan entity Domain. CRUD/sync Week 5 yang belum memiliki kontrak Domain dipertahankan melalui compatibility seam agar perilaku existing tidak hilang.
+## Fake Repository dan pengujian
 
-Dokumentasi: [Step 5 — Presentation, DI, dan Verifikasi](docs/step-5-presentation-di.md)
+- `test/get_notes_test.dart` — fake success + fake `LocalFailure` (termasuk assert pesan friendly).
+- `test/get_announcements_test.dart` — fake success + fake `LocalFailure`.
+- `test/format_test.dart` — zero-padding tanggal, normalisasi route, parsing ID valid/invalid.
+- `test/note_test.dart` — mapping `NoteModel` aman terhadap field hilang, flag `dirty` bertahan saat serialisasi, provider error dengan repository palsu.
 
-`dart format` dan pemeriksaan boundary Domain/Core/presentation dijalankan. `flutter analyze` dan `flutter test` dicoba tetapi **BLOCKED** karena `pubspec.yaml` dan metadata dependency tidak tersedia; keduanya tidak diklaim PASS. Screenshot tidak dibuat karena aplikasi tidak dapat dijalankan tanpa metadata Flutter/dependency. Pada akhir Tahap 4, Step 6 / AI Challenge belum dimulai; dokumentasinya kini tersedia pada bagian Tahap 5.
+Semua test **tidak** menyentuh SQLite, Dio, Firebase, atau jaringan sungguhan.
 
-### Tahap 5 — Step 6: AI Challenge
+## Error umum dan solusi
 
-**Status:** selesai pada scope dokumentasi dan analisis proposal arsitektur AI. Tidak ada source code aplikasi, test, dependency, `pubspec`, konfigurasi, atau file Week 6 yang diubah.
+| Error umum | Penyebab | Solusi yang diterapkan |
+|---|---|---|
+| `Target of URI doesn't exist: 'package:...'` (ratusan issue) | Folder Week 7 tidak punya `pubspec.yaml`/metadata dependency | Metadata runnable dibuat **lokal saja** (tidak di-commit); setelah `flutter pub get`, analyze bersih |
+| `Error: No pubspec.yaml file found.` pada `flutter test` | Sama: metadata hilang | Sama; setelah metadata lokal ada, test berjalan dan PASS |
+| Fake test mewarisi repository konkret | `class Fake extends NoteRepositoryImpl` membuka SQLite | Ubah menjadi `implements NoteRepository` (kontrak domain) |
+| Exception mentah bocor ke UI | Repository melempar error SQLite langsung | Terjemahkan ke `LocalFailure` berpesan stabil di boundary data |
+| `flutter_lints` info `prefer_initializing_formals` | Constructor pola `X({required f}) : _f = f;` | Ganti ke initializing formal `X({required this._f});` (diperbaiki pada verifikasi final) |
+| Scan entity menemukan `dirty` | `dirty` dikira pelanggaran mapping | `dirty` adalah business state offline-first; konversi int 1/0 tetap di `NoteModel` |
 
-Dokumentasi: [Step 6 — AI Challenge](docs/step-6-ai-challenge.md)
+---
 
-Step 6 mendokumentasikan prompt AI, excerpt output awal yang grounded pada source Campus Notify Week 6, perbandingan dengan keputusan final yang sudah diterapkan pada feature `notes`, alasan menerima/menolak/menyesuaikan proposal, serta tepat tiga verification command dengan hasil aktual. Auth dan announcements **tidak diklaim sudah dimigrasikan pada akhir Tahap 5**; implementasi `announcements` kemudian dikerjakan dalam scope Step 7 sebagai adapter cache lokal.
+# PRAKTIKUM 7 — Tugas Utama, Refleksi, dan Referensi
 
-Verifikasi tambahan:
+## Checklist tugas utama codelab
 
-- `dart analyze` pada `lib/core` dan Domain notes: **PASS**, `No issues found!`.
-- Tiga scan `rg`: dijalankan dan hasil aktual dicatat di dokumentasi; check 2 menemukan field bisnis `dirty`, sedangkan check 3 menemukan wiring concrete repository di provider composition boundary yang disengaja.
-- `flutter analyze`: **BLOCKED**, karena package/dependency tidak dapat di-resolve tanpa metadata Flutter.
-- `flutter test`: **BLOCKED**, karena target tidak memiliki `pubspec.yaml`.
-- Screenshot UI before/after: **BLOCKED**, karena target tidak runnable. Tidak ada screenshot palsu, placeholder, atau screenshot Week 6 yang direlabel sebagai bukti Stage 5.
+| Requirement | Status | Bukti |
+|---|---|---|
+| Satu fitur lengkap Clean Architecture | ✅ | `features/notes` (domain+data+presentation) |
+| Fitur kedua | ✅ | `features/announcements` (adapter cache lokal) |
+| Entity | ✅ | `Note`, `Announcement` |
+| Repository interface | ✅ | di `domain/repositories/` |
+| Use case | ✅ | `GetNotes`, `GetAnnouncements` |
+| Failure | ✅ | `core/failures.dart`, `LocalFailure` |
+| Model | ✅ | `NoteModel`, `AnnouncementModel` |
+| Repository implementation | ✅ | di `data/repositories/` |
+| Presentation dan DI | ✅ | Riverpod providers per fitur |
+| Bukti tiga dependency rule | ✅ | bagian Tiga Grep Verifikasi |
+| Minimal dua unit test | ✅ | 4 file test, 11 test, **All tests passed!** |
+| Aplikasi berjalan | ✅ | `flutter run -d macos` build sukses (`✓ Built build/macos/Build/Products/Debug/week5_offline_notes.app`) |
+| Screenshot before/after | ⚠️ Tertunda | membutuhkan izin Screen Recording macOS — lihat bagian Screenshot |
+| Dokumentasi AI Challenge | ✅ | Praktikum 5 + `docs/step-6-ai-challenge.md` |
 
-Bukti visual alternatif tidak dibuat karena Chrome DevTools tidak tersedia dan tidak ada aplikasi/preview target yang dapat ditampilkan secara valid. Output command aktual dicatat sebagai teks, bukan diklaim sebagai screenshot aplikasi.
-
-Step 7 / Tahap 6 dimulai setelah Tahap 5 dan didokumentasikan pada bagian Tahap 6 di bawah.
-
-
-### Tahap 6 — Step 7: Refactoring, Testing, dan Boundary
-
-**Status saat penutupan:** implementasi Step 7 selesai dan dokumentasi final Step 8 juga selesai. Runtime evidence tetap blocked karena target tidak runnable.
-
-Feature kedua `announcements` memakai struktur feature-first lengkap:
+## Hasil `flutter analyze` (nyata, 11 Des 2026)
 
 ```text
-announcements presentation
-  → domain GetAnnouncements
-    → domain AnnouncementRepository
-      → data AnnouncementRepositoryImpl
-        → injected cache loader
-          → existing cached_posts/cache-first seam
+Analyzing 07-week-7-clean-architecture...
+No issues found! (ran in 4.2s)
 ```
 
-Entity, repository contract, use case, model, repository implementation, provider wiring, dan page berada di `lib/features/announcements/`. Sumber data menggunakan cache `cached_posts` yang sudah ada. Ini adalah local cached-announcements adapter; tidak diklaim sebagai migrasi backend Campus Notify karena endpoint/schema announcements tidak tersedia secara verifiable pada target.
+## Hasil `flutter test` (nyata, 11 Des 2026)
 
-Perubahan Step 7 lainnya:
+```text
+00:02 +11: All tests passed!
+```
 
-- `lib/core/format.dart` menambahkan `formatDate`, `normalizeRoute`, dan `parseRouteId` tanpa Flutter atau dependency eksternal.
-- `NoteDetailPage` menggunakan formatter pure dan router menggunakan parser pure.
-- `Failure` mempertahankan pesan user-facing melalui `toString`; notes dan announcements provider mempertahankan typed `Failure` tanpa membungkusnya dengan generic `Exception`.
-- `/announcements` ditambahkan dan `/posts` dipertahankan sebagai compatibility route menuju typed announcements page.
-- Fake repository tests ditambahkan untuk announcements dan formatter; notes failure test mengassert pesan friendly.
+11 test: `get_notes_test` (2), `get_announcements_test` (2), `format_test` (3), `note_test` (4).
 
-Dokumentasi lengkap: [Step 7 — Refactoring, Testing, dan Boundary](docs/step-7-refactoring-testing.md)
+## Tiga Grep Verifikasi (dijalankan dari repository root)
 
-Verifikasi aktual:
+1. **Domain/Core bebas import infrastruktur:**
 
-- `dart format`: berhasil, `Formatted 17 files (5 changed) in 0.02 seconds.`
-- `dart analyze` pada Core dan Domain: **PASS**, `No issues found!`.
-- Boundary scans: hasil aktual dicatat di dokumentasi; Core/Domain bebas import infrastructure, entity hanya memiliki `dirty` sebagai business state, dan concrete repository match berada pada provider composition boundary.
-- Scan tambahan presentation raw map/Dio/JSON/exception: tidak menemukan output.
-- `flutter analyze`: **BLOCKED/FAIL**, karena target tidak memiliki `pubspec.yaml` dan dependency metadata; actual output diawali `Target of URI doesn't exist: 'package:path/path.dart'` dan exit code `1`.
-- `flutter test`: **BLOCKED/FAIL**, karena target tidak memiliki `pubspec.yaml`; actual output `Error: No pubspec.yaml file found.` dan exit code `1`.
-- `git diff --check`: **PASS**, exit code `0`.
-- Screenshot runtime: **BLOCKED**, karena aplikasi target tidak runnable. Tidak ada placeholder atau screenshot Week 6 yang disalin.
-- Week 6, Week 5, dependency, lockfile, dan konfigurasi tidak menjadi bagian perubahan Step 7.
+   ```bash
+   rg -n "import 'package:(flutter|dio|sqflite|firebase|shared_preferences)'" \
+     07-week-7-clean-architecture/lib/core 07-week-7-clean-architecture/lib/features/*/domain
+   ```
 
-## Riwayat tahap sebelumnya
+   Hasil: **exit 1, tanpa output** — domain dan core bersih.
 
-- [Tahap 1 — Konsep SOLID dan Clean Architecture](../05-week-5-local-storage-offline-first/docs/clean-architecture-concepts.md)
-- [Tahap 2 — Audit layer project lama](../05-week-5-local-storage-offline-first/docs/architecture-audit.md)
+2. **Entity bebas persistence mapping:**
+
+   ```bash
+   rg -n "(fromMap|toMap|fromJson|toJson|updated_at|dirty)" \
+     07-week-7-clean-architecture/lib/features/*/domain/entities
+   ```
+
+   Hasil: hanya `dirty` pada `Note` (business state offline-first, bukan mapping). Tidak ada `fromMap`/`toMap`/`fromJson`/`toJson`/`updated_at` di entity.
+
+3. **Presentation tanpa concrete infrastructure:**
+
+   ```bash
+   rg -n "(Dio\(|openDatabase|getDatabasesPath|FlutterSecureStorage|SharedPreferences\.getInstance|jsonDecode|NoteRepositoryImpl|openNotesDb|readCachedPosts)" \
+     07-week-7-clean-architecture/lib/features/*/presentation \
+     07-week-7-clean-architecture/lib/pages 07-week-7-clean-architecture/lib/widgets
+   ```
+
+   Hasil: satu kecocokan di `notes_providers.dart:11` (`NoteRepositoryImpl(openDb: openNotesDb)`) — itu adalah **provider composition boundary** yang memang bertugas merakit dependency data, bukan page/widget. Page dan widget bersih.
+
+## Cara menjalankan aplikasi
+
+```bash
+cd 07-week-7-clean-architecture
+flutter pub get     # memakai pubspec.yaml lokal (tidak ikut commit)
+flutter analyze
+flutter test
+flutter run -d macos   # atau device lain yang tersedia
+```
+
+## Refleksi (empat pertanyaan resmi)
+
+Dokumen asli: [`docs/reflection.md`](docs/reflection.md).
+
+1. **Mengapa interface repository di Domain, bukan Data?** Karena domain membutuhkan kemampuan bisnis (ambil daftar `Note`) tanpa tahu sumber datanya. Bukti di project: fake repository cukup `implements NoteRepository` tanpa SQLite. Jika dibalik, use case harus mengimpor layer data, fake berisiko mewarisi implementasi konkret, dan penggantian SQLite→API memaksa perubahan domain — dependency rule berbalik.
+
+2. **Kapan use case dibutuhkan vs repository langsung?** Use case layak bila ada validasi, orkestrasi beberapa repository, retry/cache policy, atau boundary yang perlu diuji terpisah (`GetNotes`, `GetAnnouncements`). Untuk operasi tipis satu panggilan tanpa aturan bisnis, repository langsung ke provider sudah cukup.
+
+3. **Biaya over-engineering use case satu-baris untuk tim kecil?** Lebih banyak file, boilerplate, waktu review, dan beban kognitif tanpa perilaku baru. Sepadan hanya bila aturan bisnis berkembang, dipakai lebih dari satu UI, atau perlu observability konsisten. Keputusan project ini: selektif.
+
+4. **Bagian usulan AI yang ditolak/disederhanakan?** (a) Migrasi auth/announcements Week 6 ditolak — kontrak backend tidak terverifikasi dan Week 6 punya perubahan lokal; (b) struktur `app/` besar tidak ditambahkan — `main.dart` + provider fitur cukup; (c) tidak ada use case untuk semua method CRUD; (d) compatibility seam dipertahankan untuk menjaga perilaku existing; (e) tidak ada dependency/konfigurasi baru di-commit.
+
+## Referensi
+
+- [Codelab Clean Architecture Week 7 — JTI Polinema](https://jti-polinema.github.io/flutter-codelab/07-minggu-7-clean-architecture/index.html#1)
+- [Flutter App Architecture Guide](https://docs.flutter.dev/app-architecture/guide)
+- [Robert C. Martin — The Clean Architecture](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html)
+- [Riverpod — Providers](https://riverpod.dev/docs/concepts/providers)
+- [Dart — Records](https://dart.dev/language/records)
+- [GoRouter](https://go_router.dev/)
+- [fpdart](https://pub.dev/packages/fpdart) (pembanding konsep result type)
+- [Learn Dart in Y Minutes](https://learnxinyminutes.com/docs/dart/)
+- Path slide `../00-slides/Week_07_Clean_Architecture.html` yang dicantumkan codelab tidak tersedia pada checkout ini (dicatat sebagai tidak tersedia, bukan diklaim dibaca).
+
+## Screenshot
+
+> **Status: tertunda — menunggu izin Screen Recording macOS.**
+>
+> `screencapture` dari sesi ini gagal dengan `could not create image from display` karena aplikasi terminal belum memiliki izin **System Settings → Privacy & Security → Screen & System Audio Recording**. Screenshot aplikasi (before/after) dan terminal (`flutter analyze`, `flutter test`) akan diambil dan disimpan di folder `screenshots/` setelah izin diaktifkan secara manual, lalu README diperbarui untuk menautkannya. Tidak ada screenshot palsu/mockup yang dibuat sebagai pengganti.
+
+Screenshot yang direncanakan: `aplikasi-before.png`, `aplikasi-after.png`, `flutter-analyze.png`, `flutter-test.png`.
+
+## Dokumen pendukung (arsip per tahap)
+
+- [Step 4 — Domain dan Data](docs/step-4-domain-data.md)
+- [Step 5 — Presentation dan DI](docs/step-5-presentation-di.md)
+- [Step 6 — AI Challenge](docs/step-6-ai-challenge.md)
+- [Step 7 — Refactoring, Testing, dan Boundary](docs/step-7-refactoring-testing.md)
+- [Step 8 — Finalisasi dan Definition of Done](docs/step-8-finalization.md)
+- [Refleksi resmi](docs/reflection.md)
+- [Konsep SOLID/Clean Architecture (Week 5 docs)](../05-week-5-local-storage-offline-first/docs/clean-architecture-concepts.md)
+- [Audit arsitektur (Week 5 docs)](../05-week-5-local-storage-offline-first/docs/architecture-audit.md)
+
+> Catatan: folder `docs/` dipertahankan sebagai arsip per-tahap yang ditautkan README; seluruh isi wajib ketujuh praktikum sudah dikonsolidasikan langsung di README ini.
