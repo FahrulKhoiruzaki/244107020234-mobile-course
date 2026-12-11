@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:week5_offline_notes/data/local/note.dart';
@@ -7,7 +8,7 @@ import 'package:week5_offline_notes/data/repositories/note_repository.dart';
 
 class FakeNoteRepository extends NoteRepository {
   FakeNoteRepository({this.items = const [], this.throwError = false})
-      : super(openDb: () => throw UnimplementedError());
+    : super(openDb: () => throw UnimplementedError());
 
   final List<Note> items;
   final bool throwError;
@@ -19,8 +20,7 @@ class FakeNoteRepository extends NoteRepository {
   }
 
   @override
-  Future<int> countDirty() =>
-      Future.value(items.where((n) => n.dirty).length);
+  Future<int> countDirty() => Future.value(items.where((n) => n.dirty).length);
 }
 
 void main() {
@@ -52,20 +52,14 @@ void main() {
 
     final completer = Completer<AsyncValue<List<Note>>>();
 
-    final sub = container.listen(
-      notesProvider,
-      (previous, next) {
-        if (next.hasError && !completer.isCompleted) {
-          completer.complete(next);
-        }
-      },
-      fireImmediately: true,
-    );
+    final sub = container.listen(notesProvider, (previous, next) {
+      if (next.hasError && !completer.isCompleted) {
+        completer.complete(next);
+      }
+    }, fireImmediately: true);
 
     try {
-      final state = await completer.future.timeout(
-        const Duration(seconds: 2),
-      );
+      final state = await completer.future.timeout(const Duration(seconds: 2));
 
       expect(state.error, isA<Exception>());
     } finally {
