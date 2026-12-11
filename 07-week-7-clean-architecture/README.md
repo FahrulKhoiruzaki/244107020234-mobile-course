@@ -370,7 +370,7 @@ Semua test **tidak** menyentuh SQLite, Dio, Firebase, atau jaringan sungguhan.
 | Bukti tiga dependency rule | ✅ | bagian Tiga Grep Verifikasi |
 | Minimal dua unit test | ✅ | 4 file test, 11 test, **All tests passed!** |
 | Aplikasi berjalan | ✅ | `flutter run -d macos` build sukses (`✓ Built build/macos/Build/Products/Debug/week5_offline_notes.app`) |
-| Screenshot before/after | ⚠️ Tertunda | membutuhkan izin Screen Recording macOS — lihat bagian Screenshot |
+| Screenshot aplikasi dan verifikasi | ✅ | lihat bagian Screenshot — `aplikasi-after.png`, `flutter-analyze-test.png` |
 | Dokumentasi AI Challenge | ✅ | Praktikum 5 + `docs/step-6-ai-challenge.md` |
 
 ## Hasil `flutter analyze` (nyata, 11 Des 2026)
@@ -454,11 +454,12 @@ Dokumen asli: [`docs/reflection.md`](docs/reflection.md).
 
 ## Screenshot
 
-> **Status: tertunda — menunggu izin Screen Recording macOS.**
->
-> `screencapture` dari sesi ini gagal dengan `could not create image from display` karena aplikasi terminal belum memiliki izin **System Settings → Privacy & Security → Screen & System Audio Recording**. Screenshot aplikasi (before/after) dan terminal (`flutter analyze`, `flutter test`) akan diambil dan disimpan di folder `screenshots/` setelah izin diaktifkan secara manual, lalu README diperbarui untuk menautkannya. Tidak ada screenshot palsu/mockup yang dibuat sebagai pengganti.
+> **Status: diambil 11 Des 2026 (malam)** setelah izin **System Settings → Privacy & Security → Screen & System Audio Recording** diaktifkan secara manual. Tidak ada screenshot palsu/mockup.
 
-Screenshot yang direncanakan: `aplikasi-before.png`, `aplikasi-after.png`, `flutter-analyze.png`, `flutter-test.png`.
+- `screenshots/aplikasi-after.png` — aplikasi Week 7 (`week5_offline_notes`, hasil refactor Clean Architecture) berjalan di macOS dengan data nyata: daftar catatan "Tes Offline 1/2", toggle Force Offline, tombol Sinkronkan Catatan, dan FAB Tambah Catatan.
+- `screenshots/flutter-analyze-test.png` — jendela terminal yang menampilkan hasil nyata `flutter analyze` (**No issues found!**) dan `flutter test` (**+11: All tests passed!**) untuk proyek Week 7.
+
+Catatan kejujuran bukti: screenshot `aplikasi-before.png` (tampilan kode Week 5 sebelum refactor) tidak dapat diambil karena kode lama sudah tergantikan oleh hasil refactor; sebagai gantinya, struktur arsitektur lama didokumentasikan secara tekstual pada bagian Audit Arsitektur Lama di atas, dan bukti kondisi akhir ditunjukkan lewat `aplikasi-after.png`.
 
 ## Dokumen pendukung (arsip per tahap)
 
