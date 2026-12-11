@@ -16,10 +16,21 @@ class NotesPage extends ConsumerWidget {
     );
     if (result == null) return;
 
-    await ref
-        .read(notesControllerProvider.notifier)
-        .addNote(title: result['title']!, body: result['body']!);
+    final addResult = await ref
+        .read(addNoteProvider)
+        .call(title: result['title']!, body: result['body']!);
+
+    final failure = addResult.failure;
+    if (failure != null) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(failure.message)));
+      }
+      return;
+    }
+
     ref.invalidate(notesProvider);
+    ref.invalidate(dirtyCountProvider);
   }
 
   Future<void> _deleteNote(WidgetRef ref, int id) async {
