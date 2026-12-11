@@ -14,16 +14,11 @@ Future<List<Map<String, dynamic>>> readCachedPosts({
 }) async {
   final db = await (openDb ?? openNotesDb)();
 
-  final rows = await db.query(
-    'cached_posts',
-    orderBy: 'id ASC',
-  );
+  final rows = await db.query('cached_posts', orderBy: 'id ASC');
 
   return rows.map((row) {
     final payload = row['payload'] as String;
-    return Map<String, dynamic>.from(
-      jsonDecode(payload) as Map,
-    );
+    return Map<String, dynamic>.from(jsonDecode(payload) as Map);
   }).toList();
 }
 
@@ -49,15 +44,11 @@ Future<void> refreshPostsInBackground({
     for (final item in posts) {
       final post = Map<String, dynamic>.from(item as Map);
 
-      batch.insert(
-        'cached_posts',
-        {
-          'id': post['id'],
-          'payload': jsonEncode(post),
-          'cached_at': cachedAt,
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      batch.insert('cached_posts', {
+        'id': post['id'],
+        'payload': jsonEncode(post),
+        'cached_at': cachedAt,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
 
     await batch.commit(noResult: true);
@@ -94,10 +85,7 @@ Future<List<Map<String, dynamic>>> loadPostsCacheFirst({
 }
 
 /// Simulasi sinkronisasi catatan yang berstatus dirty.
-Future<int> syncNotes(
-  NoteRepository repo, {
-  bool forceOffline = false,
-}) async {
+Future<int> syncNotes(NoteRepository repo, {bool forceOffline = false}) async {
   if (forceOffline) return 0;
 
   final dirtyCount = await repo.countDirty();

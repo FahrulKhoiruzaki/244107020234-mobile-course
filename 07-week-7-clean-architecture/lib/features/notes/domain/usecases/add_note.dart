@@ -19,6 +19,6 @@ class AddNote {
       ));
     }
 
-    return _repository.addNote(title: trimmedTitle, body: body);
+    return _repository.addNote(title: trimmedTitle, body: body.trim());
   }
 }
