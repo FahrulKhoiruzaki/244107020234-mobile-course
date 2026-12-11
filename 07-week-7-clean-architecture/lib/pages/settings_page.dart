@@ -21,7 +21,8 @@ class SettingsPage extends ConsumerWidget {
               title: const Text('Mode Gelap'),
               subtitle: const Text('Simpan preferensi tema aplikasi'),
               value: value,
-              onChanged: (next) => ref.read(darkModeProvider.notifier).toggle(next),
+              onChanged: (next) =>
+                  ref.read(darkModeProvider.notifier).toggle(next),
             ),
             const Divider(),
             lastOpened.when(

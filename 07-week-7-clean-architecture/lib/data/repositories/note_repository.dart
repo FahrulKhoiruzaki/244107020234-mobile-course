@@ -1,4 +1,3 @@
-
 import 'package:sqflite/sqflite.dart';
 
 import '../local/db.dart';
@@ -6,16 +5,13 @@ import '../local/note.dart';
 
 class NoteRepository {
   NoteRepository({Future<Database> Function()? openDb})
-      : _openDb = openDb ?? openNotesDb;
+    : _openDb = openDb ?? openNotesDb;
 
   final Future<Database> Function() _openDb;
 
   Future<List<Note>> fetchNotes() async {
     final db = await _openDb();
-    final rows = await db.query(
-      'notes',
-      orderBy: 'updated_at DESC',
-    );
+    final rows = await db.query('notes', orderBy: 'updated_at DESC');
     return rows.map(Note.fromMap).toList();
   }
 
@@ -32,10 +28,7 @@ class NoteRepository {
     return Note.fromMap(rows.first);
   }
 
-  Future<Note> addNote({
-    required String title,
-    String body = '',
-  }) async {
+  Future<Note> addNote({required String title, String body = ''}) async {
     final db = await _openDb();
     final note = Note(
       title: title,
@@ -77,11 +70,7 @@ class NoteRepository {
 
   Future<void> deleteNote(int id) async {
     final db = await _openDb();
-    await db.delete(
-      'notes',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    await db.delete('notes', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<int> countDirty() async {
@@ -95,11 +84,6 @@ class NoteRepository {
 
   Future<void> markAllSynced() async {
     final db = await _openDb();
-    await db.update(
-      'notes',
-      {'dirty': 0},
-      where: 'dirty = ?',
-      whereArgs: [1],
-    );
+    await db.update('notes', {'dirty': 0}, where: 'dirty = ?', whereArgs: [1]);
   }
 }
