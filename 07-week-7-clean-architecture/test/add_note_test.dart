@@ -8,6 +8,7 @@ import 'package:week5_offline_notes/features/notes/domain/usecases/add_note.dart
 class FakeNoteRepository implements NoteRepository {
   int addCallCount = 0;
   String? lastTitle;
+  String? lastBody;
 
   @override
   Future<({List<Note> notes, Failure? failure})> fetchNotes() {
@@ -21,6 +22,7 @@ class FakeNoteRepository implements NoteRepository {
   }) async {
     addCallCount++;
     lastTitle = title;
+    lastBody = body;
     return (
       note: Note(
         id: 1,
@@ -63,5 +65,15 @@ void main() {
     expect(result.note, isNotNull);
     expect(repo.addCallCount, 1);
     expect(repo.lastTitle, 'Belanja');
+  });
+
+  test('AddNote men-trim isi catatan sebelum disimpan', () async {
+    final repo = FakeNoteRepository();
+
+    final result = await AddNote(repo).call(title: 'Belanja', body: '  Susu  ');
+
+    expect(result.failure, isNull);
+    expect(result.note?.body, 'Susu');
+    expect(repo.lastBody, 'Susu');
   });
 }
