@@ -30,12 +30,14 @@ class NotesPage extends ConsumerWidget {
     }
 
     ref.invalidate(notesProvider);
+    ref.invalidate(searchResultsProvider);
     ref.invalidate(dirtyCountProvider);
   }
 
   Future<void> _deleteNote(WidgetRef ref, int id) async {
     await ref.read(notesControllerProvider.notifier).deleteNote(id);
     ref.invalidate(notesProvider);
+    ref.invalidate(searchResultsProvider);
   }
 
   Future<void> _syncNotes(BuildContext context, WidgetRef ref) async {
@@ -57,6 +59,7 @@ class NotesPage extends ConsumerWidget {
       ),
     );
     ref.invalidate(notesProvider);
+    ref.invalidate(searchResultsProvider);
   }
 
   @override
