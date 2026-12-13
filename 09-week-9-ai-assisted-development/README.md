@@ -1,6 +1,10 @@
 # Minggu 9 — AI-Assisted Development (Vibe Coding)
 
-Praktikum ini menambahkan satu fitur pada **Offline Notes**: pencarian berdasarkan judul yang tidak membedakan huruf besar dan kecil, beserta tampilan ketika tidak ada hasil (*empty state*). Aplikasi melanjutkan proyek Week 5–8; kode tetap berada di [`07-week-7-clean-architecture/`](../07-week-7-clean-architecture/). Folder Week 9 berisi laporan, [log interaksi AI](docs/ai-log.md), dan screenshot bukti.
+Praktikum ini menambahkan pencarian potongan judul pada **Offline Notes** tanpa membedakan huruf besar dan kecil, beserta tampilan ketika tidak ada hasil. Kode aplikasi tetap berada di [`07-week-7-clean-architecture/`](../07-week-7-clean-architecture/). Implementasi awal masuk ke `main` melalui PR #9, yang memuat commit `903a9feff515f109a42a9fbe7d1906cecf2d295c`.
+
+- **Implementasi:** `NotesPage` menerima input dan merender hasil, Riverpod menghubungkan UI ke use case, `SearchNotes` memfilter di domain, dan repository mengambil catatan dari SQLite.
+- **Review dan tindak lanjut:** [AI log](docs/ai-log.md) memisahkan catatan AI historis dari review statis terhadap implementasi awal. Temuan utama, yaitu hasil pencarian tidak ikut diperbarui setelah mutasi, **sudah diperbaiki dan diverifikasi secara lokal pada Tahap 4; perbaikannya belum masuk `main`**.
+- **Demonstrasi mandiri:** [Panduan latihan](docs/panduan-demonstrasi-mandiri.md) mencakup latihan tambah, hapus, dan sinkronisasi dengan kueri tetap aktif. Panduan dan screenshot bukan bukti bahwa demonstrasi mandiri sudah dilakukan.
 
 Acuan: [Codelab resmi JTI Polinema — Minggu 9: AI-Assisted Development / Vibe Coding](https://jti-polinema.github.io/flutter-codelab/09-minggu-9-ai-assisted-development-vibe-coding/index.html#0).
 
@@ -8,7 +12,7 @@ Acuan: [Codelab resmi JTI Polinema — Minggu 9: AI-Assisted Development / Vibe 
 
 ## Praktikum 1 — Prompt dan Context Engineering
 
-Claude Code digunakan untuk mengusulkan implementasi dan meninjau hasilnya. Alurnya: **prompt → generate → verify → test → refactor → explain**. Saran AI diperiksa terhadap kontrak dan kode proyek sebelum dipakai.
+Catatan praktikum mendokumentasikan penggunaan Claude Code untuk mengusulkan implementasi dan meninjau hasilnya. Alur praktikum: **prompt → generate → verify → test → refactor → explain**. Bukti pemeriksaan kontrak dan kode yang tersedia dirangkum pada bagian berikut.
 
 | Slot | Isi prompt |
 |---|---|
@@ -31,19 +35,19 @@ Ringkasan di log mencatat usulan use case `SearchNotes`, state pencarian, `TextF
 | Kontrak dan API | [`NoteRepository`](../07-week-7-clean-architecture/lib/features/notes/domain/repositories/note_repository.dart) menyediakan `fetchNotes()` dengan hasil `({List<Note> notes, Failure? failure})`. Tidak perlu API pencarian baru. |
 | Aturan dependensi | [`SearchNotes`](../07-week-7-clean-architecture/lib/features/notes/domain/usecases/search_notes.dart) hanya mengimpor `Failure`, entitas `Note`, dan kontrak repository; tidak mengimpor Flutter, Dio, atau `sqflite`. |
 | API Riverpod | [Provider final](../07-week-7-clean-architecture/lib/features/notes/presentation/providers/notes_providers.dart) memakai `NotifierProvider` untuk input pencarian. `StateProvider` masih ada di [provider lama](../07-week-7-clean-architecture/lib/data/providers.dart) melalui `flutter_riverpod/legacy.dart`. |
-| Perilaku | Tes membedakan hasil cocok, tidak cocok, kapitalisasi, input kosong/berspasi, dan kegagalan repository. Dua tes whitespace menemukan bug pada draft. |
+| Perilaku | Tes final mencakup hasil cocok, tidak cocok, kapitalisasi, input kosong/berspasi, dan kegagalan repository. Screenshot `05` mencatat dua tes whitespace gagal sebelum perbaikan. |
 
 ## Praktikum 3 — Debug dan Refactor
 
-Draft awal menggunakan `query.toLowerCase()` tanpa `trim()`. Akibatnya, `" Belanja "` gagal menemukan “Belanja Harian”, dan input yang berisi spasi saja menghasilkan daftar kosong alih-alih menampilkan semua catatan. Bug diisolasi di use case dan direproduksi dengan `flutter test test/search_notes_test.dart`.
+Screenshot `05` mencatat empat tes lulus dan dua gagal. Untuk kueri dengan spasi di kedua ujung, hasilnya kosong padahal satu catatan diharapkan. Tes kueri kosong atau hanya spasi juga tercantum sebagai gagal. Catatan debugging mengaitkan kegagalan dengan `query.toLowerCase()` tanpa `trim()`. Screenshot memperlihatkan hasil tes, bukan isi atau asal-usul draft yang diuji.
 
-Sebelum perbaikan, empat tes lulus dan dua gagal. Perbaikannya hanya menambahkan `trim()` sebelum `toLowerCase()`; ekspektasi tes tidak diubah. Jika hasil normalisasi kosong, use case mengembalikan daftar dari `fetchNotes()` tanpa filter. Untuk kueri lain, judul dicocokkan dengan `contains()`. `Failure` dari repository diteruskan.
+Kode final memakai `query.trim().toLowerCase()`. Jika hasil normalisasi kosong, use case mengembalikan daftar dari `fetchNotes()` tanpa filter. Untuk kueri lain, judul dicocokkan dengan `contains()`. `Failure` dari repository diteruskan. Suite hijau historis ditunjukkan pada screenshot `06`.
 
 ![Dua tes gagal sebelum normalisasi spasi diperbaiki](screenshots/05-bug-test-merah.png)
 
-## AI Challenge — Review Kode
+## AI Challenge — Catatan Review Historis
 
-[Log AI](docs/ai-log.md) memuat parafrasa tiga temuan beserta level, alasan teknis, dan keputusan developer per file. Bukti di bawah menunjukkan apa yang dapat diperiksa pada proyek; tidak semuanya menggambarkan kondisi draft awal.
+[Log AI](docs/ai-log.md) memuat parafrasa tiga temuan yang tercatat beserta level, alasan teknis, dan keputusan developer per file. Ini bukan transkrip review historis. Bukti di bawah dapat diperiksa pada proyek, tetapi tidak menunjukkan isi draft awal.
 
 | Parafrasa temuan AI | Keputusan developer dan alasan | Bukti yang tersedia dan batasnya |
 |---|---|---|
@@ -52,6 +56,14 @@ Sebelum perbaikan, empat tes lulus dan dua gagal. Perbaikannya hanya menambahkan
 | R3 (Saran) — Perjelas empty state. | **Diterima.** Tambahkan ikon `search_off`, pesan utama, dan subteks yang menyebut kueri asli. | [Widget test](../07-week-7-clean-architecture/test/notes_search_empty_state_test.dart) dan screenshot `04` mendukung tampilan final, bukan kondisi UI pada draft awal. |
 
 Bukti tes merah–hijau untuk bug spasi berasal dari tahap verifikasi dan debugging, bukan dari salah satu temuan AI Challenge di atas.
+
+## AI Challenge retrospektif — dilakukan setelah implementasi Week 9
+
+[Prompt, respons reviewer, dan verifikasi statis](docs/ai-log.md#ai-challenge-retrospektif--dilakukan-setelah-implementasi-week-9) merujuk tujuh file pada commit `903a9fe`, sebelum perbaikan lokal Tahap 4. Parent `3b3c5aa8040d7103fdd594652c355dd997082ea6` adalah baseline pra-fitur, bukan draft AI. Review statis ini tidak menjalankan aplikasi atau tes.
+
+**Temuan utama:** hasil pencarian bisa tetap menampilkan data lama setelah mutasi karena handler hanya menginvalidasi `notesProvider`, sedangkan `searchResultsProvider` tidak bergantung padanya. Pada Tahap 4, handler tambah, hapus, dan sinkronisasi di [`notes_page.dart`](../07-week-7-clean-architecture/lib/features/notes/presentation/pages/notes_page.dart) mulai menginvalidasi kedua provider. Hasil pencarian dimuat ulang tanpa mengubah kueri. Perbaikan ini **sudah diverifikasi secara lokal, tetapi belum masuk `main`**. Lihat [tindak lanjut di AI log](docs/ai-log.md#tindak-lanjut-tahap-4--perbaikan-reaktivitas-pencarian).
+
+**Masih terbuka:** input hanya spasi pada database kosong masih dapat menampilkan pesan tanpa hasil, dan hasil kosong masih tidak mendukung pull-to-refresh. Belum ada tes khusus untuk substring di tengah judul, kata yang hanya ada di isi catatan, atau perbedaan kolom kosong dan input spasi saat database kosong. Pembacaan seluruh daftar belum terbukti membutuhkan optimasi.
 
 ## Refactoring dan Pengujian
 
@@ -63,9 +75,11 @@ Bukti tes merah–hijau untuk bug spasi berasal dari tahap verifikasi dan debugg
 | `NoteRepository` | Menyediakan `fetchNotes()` seperti sebelumnya. Widget tidak menjalankan kueri database. |
 
 - **6 unit test** di [`search_notes_test.dart`](../07-week-7-clean-architecture/test/search_notes_test.dart): cocok, tanpa hasil, case-insensitive, kueri kosong atau spasi saja, spasi di tepi, dan propagasi kegagalan.
-- **2 widget test** di [`notes_search_empty_state_test.dart`](../07-week-7-clean-architecture/test/notes_search_empty_state_test.dart): `xyz` menampilkan ikon dan kedua teks empty state; `BELANJA` menampilkan catatan, bukan empty state.
+- [`notes_search_empty_state_test.dart`](../07-week-7-clean-architecture/test/notes_search_empty_state_test.dart) bertambah dari **2 menjadi 9 widget test** pada Tahap 4. Selain hasil cocok dan tanpa hasil, tes memeriksa pengosongan kueri, perubahan hasil setelah tambah/hapus/sinkronisasi dengan kueri tetap aktif, serta retry dan callback refresh pada daftar biasa dan pencarian aktif.
 
-Hasil yang direkam pada **12 Desember 2026** (tidak dijalankan ulang saat audit dokumentasi):
+### Bukti historis — screenshot `06`
+
+Hasil yang direkam pada **12 Desember 2026**, sebelum perbaikan reaktivitas. Angka **23** adalah total tes pada rekaman historis, bukan hasil Tahap 4:
 
 ```text
 $ dart format --set-exit-if-changed .
@@ -78,7 +92,18 @@ $ flutter test
 00:03 +23: All tests passed!
 ```
 
-![Bukti format bersih, analyze tanpa temuan, dan 23 tes lulus](screenshots/06-format-analyze-test.png)
+![Bukti historis: format bersih, analyze tanpa temuan, dan 23 tes lulus](screenshots/06-format-analyze-test.png)
+
+### Verifikasi perbaikan lokal — Tahap 4
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Sebelum perbaikan: `flutter test --no-pub --reporter expanded test/notes_search_empty_state_test.dart` | **6 lulus, 3 gagal** pada file widget test tersebut. Tiga kegagalan terjadi pada tambah, hapus, dan sinkronisasi saat kueri aktif. |
+| Sesudah perbaikan: `flutter test --no-pub --reporter expanded` | **30 tes lulus** pada seluruh suite, termasuk ketiga regresi. |
+| `flutter analyze --no-pub` | `No issues found! (ran in 2.5s)` |
+| `git diff --check` | Lulus. |
+
+Tidak ada uji GUI atau screenshot baru pada Tahap 4. Hasil ini dicatat dari verifikasi Tahap 4; tes dan analyzer aplikasi tidak dijalankan ulang saat sinkronisasi dokumentasi Tahap 5.
 
 ## Uji Manual Tiga Kondisi
 
@@ -120,17 +145,19 @@ Pada halaman Offline Notes, gunakan kolom **Cari judul catatan...** di atas daft
 - [ ] Rekaman prompt yang benar-benar dikirim dan transkrip lengkap keluaran awal AI belum ditemukan pada sumber yang diperiksa; yang tersedia adalah tampilan prompt dan parafrasa keluaran.
 - [ ] Verifikasi baris per baris terhadap keluaran awal belum dapat dibuktikan. Pemeriksaan kontrak, impor, dan API dapat dirujuk pada kode yang tersedia.
 - [x] Pencarian judul dan empty state diterapkan tanpa memindahkan filter ke widget.
-- [x] Bug normalisasi spasi pada tahap verifikasi dibuktikan dengan tes merah dan diperbaiki dengan perubahan kecil.
-- [x] Satu saran review ditolak dengan alasan teknis (R1); keputusan developer per file dicatat.
-- [ ] Bukti bahwa minimal satu temuan AI Challenge diverifikasi pada draft lewat grep atau tes lalu diperbaiki belum tersedia. Bukti R2/R3 mendukung keputusan atau implementasi final, bukan kondisi draft yang ditinjau.
-- [x] Bukti `dart format`, `flutter analyze`, dan 23 tes lulus tercantum sebagai hasil historis.
+- [x] Screenshot `05` mencatat dua tes whitespace gagal; catatan debugging menjelaskan perbaikannya dan kode final memakai `trim()`.
+- [x] Catatan review historis mendokumentasikan penolakan saran SQL (R1) dan keputusan per file sebagai parafrasa.
+- [ ] Bukti bahwa minimal satu temuan AI Challenge historis diverifikasi pada draft lewat grep atau tes lalu diperbaiki belum tersedia. Bukti R2/R3 mendukung keputusan atau implementasi final, bukan kondisi draft yang ditinjau.
+- [x] Review retrospektif dan verifikasi statis terhadap tujuh file pada commit `903a9fe` didokumentasikan terpisah dari catatan review historis.
+- [x] Screenshot `06` mencatat `dart format`, `flutter analyze`, dan 23 tes lulus sebagai hasil historis.
+- [x] Temuan utama diperbaiki dan diverifikasi secara lokal pada Tahap 4: tiga regresi yang sebelumnya gagal kini lulus dalam suite 30 tes. Patch belum masuk `main`.
 - [x] Screenshot `02`–`04` menunjukkan pencarian berhasil, hasil yang sama untuk `TES`, dan empty state untuk `xyz`.
 - [x] Uji langsung dengan kolom kosong ditunjukkan pada screenshot `07`.
-- [ ] Kemampuan menjelaskan alur fitur dan keputusan teknis tanpa bantuan AI masih perlu didemonstrasikan.
+- [ ] Demonstrasi mandiri tanpa AI masih perlu dilakukan. [Panduan latihan](docs/panduan-demonstrasi-mandiri.md) tersedia.
 
 ## Refleksi
 
-1. **Bug AI apa yang ditemukan, dan bagaimana membuktikannya?** Draft memperlakukan kueri berspasi sebagai teks literal. Dua tes gagal sebelum `trim()` ditambahkan dan lulus sesudah perbaikan tanpa mengubah ekspektasinya.
+1. **Bug apa yang ditemukan, dan apa buktinya?** Screenshot `05` mencatat dua tes whitespace gagal. Catatan debugging menjelaskan bahwa kueri berspasi sebelumnya dibandingkan apa adanya; kode final memakai `trim()`. Screenshot `06` menunjukkan suite historis lulus, tetapi tidak membuktikan asal-usul draft.
 2. **Prompt mana yang paling membantu, dan apa yang diubah?** Prompt lima slot memberi konteks yang tidak ada pada “buatkan pencarian”: kontrak repository yang harus dipakai, letak filter, batas dependensi, dan tes minimum.
 3. **Refactor apa yang dilakukan pada kode AI?** Catatan praktikum mencatat `StateProvider` sebagai rancangan awal. Implementasi akhir memakai `SearchQueryNotifier` untuk menyimpan teks asli, sementara aturan normalisasi dan pencocokan tetap di domain.
 4. **Keputusan mana yang paling sulit?** Menolak filter SQL: saran itu mungkin berguna untuk data besar, tetapi belum ada pengukuran yang membenarkan perubahan lintas lapisan untuk fitur kecil ini.
