@@ -61,7 +61,10 @@ class NotesPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final notes = ref.watch(notesProvider);
+    final query = ref.watch(searchQueryProvider);
+    final notes = query.isEmpty
+        ? ref.watch(notesProvider)
+        : ref.watch(searchResultsProvider);
     final dirty = ref.watch(dirtyCountProvider);
     final offline = ref.watch(forceOfflineProvider);
 
@@ -119,6 +122,20 @@ class NotesPage extends ConsumerWidget {
               ),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: TextField(
+              decoration: const InputDecoration(
+                hintText: 'Cari judul catatan...',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              onChanged: (value) =>
+                  ref.read(searchQueryProvider.notifier).setQuery(value),
+            ),
+          ),
+          const SizedBox(height: 8),
           Expanded(
             child: _NotesContent(notes: notes, onDelete: _deleteNote),
           ),
@@ -141,6 +158,9 @@ class _NotesContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final query = ref.watch(searchQueryProvider);
+    final searching = query.isNotEmpty;
+
     return notes.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => Center(
@@ -150,7 +170,9 @@ class _NotesContent extends ConsumerWidget {
             Text('Gagal memuat catatan: $error'),
             const SizedBox(height: 8),
             FilledButton(
-              onPressed: () => ref.invalidate(notesProvider),
+              onPressed: () => ref.invalidate(
+                searching ? searchResultsProvider : notesProvider,
+              ),
               child: const Text('Coba lagi'),
             ),
           ],
@@ -158,11 +180,30 @@ class _NotesContent extends ConsumerWidget {
       ),
       data: (items) {
         if (items.isEmpty) {
-          return const Center(child: Text('Belum ada catatan'));
+          if (!searching) {
+            return const Center(child: Text('Belum ada catatan'));
+          }
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.search_off, size: 48),
+                const SizedBox(height: 8),
+                const Text(
+                  'Tidak ada catatan yang cocok',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                Text('Tidak ditemukan judul yang mengandung "$query"'),
+              ],
+            ),
+          );
         }
 
         return RefreshIndicator(
-          onRefresh: () => ref.refresh(notesProvider.future),
+          onRefresh: () => ref.refresh(
+            (searching ? searchResultsProvider : notesProvider).future,
+          ),
           child: ListView.builder(
             itemCount: items.length,
             itemBuilder: (context, index) {
