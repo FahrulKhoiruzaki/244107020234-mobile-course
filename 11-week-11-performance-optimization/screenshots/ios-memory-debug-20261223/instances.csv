@@ -1,0 +1,49 @@
+snapshot,scope,instances,shallow_bytes,retained_bytes_per_class
+main-1,Sum of CSV rows,783062,154927200,
+main-1,Project package,20,656,
+main-1,package:vector_math/vector_math_64.dart/Matrix4,99,1584,17424
+main-1,package:week5_offline_notes/core/failures.dart/LocalFailure,2,32,32
+main-1,package:week5_offline_notes/core/failures.dart/ValidationFailure,1,16,16
+main-1,package:week5_offline_notes/data/local/note.dart/Note,1,48,304
+main-1,package:week5_offline_notes/data/prefs.dart/PrefsRepository,1,16,16
+main-1,package:week5_offline_notes/data/providers.dart/DarkModeNotifier,1,32,32
+main-1,package:week5_offline_notes/data/repositories/note_repository.dart/NoteRepository,1,16,16
+main-1,package:week5_offline_notes/features/notes/data/repositories/note_repository_impl.dart/NoteRepositoryImpl,1,16,16
+main-1,package:week5_offline_notes/features/notes/domain/entities/note.dart/Note,1,48,176
+main-1,package:week5_offline_notes/features/notes/domain/usecases/add_note.dart/AddNote,1,16,16
+main-1,package:week5_offline_notes/features/notes/domain/usecases/get_notes.dart/GetNotes,1,16,16
+main-1,package:week5_offline_notes/features/notes/presentation/pages/notes_page.dart/NotesPage,1,32,32
+main-1,package:week5_offline_notes/features/notes/presentation/pages/notes_page.dart/_NotesContent,1,32,80
+main-1,package:week5_offline_notes/features/notes/presentation/providers/notes_providers.dart/SearchQueryNotifier,1,32,32
+main-1,package:week5_offline_notes/main.dart/NotesApp,1,32,32
+main-1,package:week5_offline_notes/main.dart/_NotesAppState,1,64,64
+main-1,package:week5_offline_notes/pages/note_detail_page.dart/NoteDetailPage,1,32,32
+main-1,package:week5_offline_notes/widgets/note_form_dialog.dart/AddNoteDialog,1,48,48
+main-1,package:week5_offline_notes/widgets/note_form_dialog.dart/_AddNoteDialogState,1,80,80
+main-1,package:week5_offline_notes/widgets/note_tile.dart/NoteTile,1,48,368
+main-2,Sum of CSV rows,790399,155620336,
+main-2,Project package,21,688,
+main-2,package:vector_math/vector_math_64.dart/Matrix4,159,2544,27984
+main-2,package:week5_offline_notes/core/failures.dart/LocalFailure,2,32,32
+main-2,package:week5_offline_notes/core/failures.dart/ValidationFailure,1,16,16
+main-2,package:week5_offline_notes/data/local/note.dart/Note,1,48,304
+main-2,package:week5_offline_notes/data/prefs.dart/PrefsRepository,1,16,16
+main-2,package:week5_offline_notes/data/providers.dart/DarkModeNotifier,1,32,32
+main-2,package:week5_offline_notes/data/repositories/note_repository.dart/NoteRepository,1,16,16
+main-2,package:week5_offline_notes/features/notes/data/repositories/note_repository_impl.dart/NoteRepositoryImpl,1,16,16
+main-2,package:week5_offline_notes/features/notes/domain/entities/note.dart/Note,1,48,176
+main-2,package:week5_offline_notes/features/notes/domain/usecases/add_note.dart/AddNote,1,16,16
+main-2,package:week5_offline_notes/features/notes/domain/usecases/get_notes.dart/GetNotes,1,16,16
+main-2,package:week5_offline_notes/features/notes/presentation/pages/notes_page.dart/NotesPage,1,32,32
+main-2,package:week5_offline_notes/features/notes/presentation/pages/notes_page.dart/_NotesContent,1,32,80
+main-2,package:week5_offline_notes/features/notes/presentation/providers/notes_providers.dart/SearchQueryNotifier,1,32,32
+main-2,package:week5_offline_notes/main.dart/NotesApp,1,32,32
+main-2,package:week5_offline_notes/main.dart/_NotesAppState,1,64,64
+main-2,package:week5_offline_notes/pages/note_detail_page.dart/NoteDetailPage,2,64,64
+main-2,package:week5_offline_notes/widgets/note_form_dialog.dart/AddNoteDialog,1,48,48
+main-2,package:week5_offline_notes/widgets/note_form_dialog.dart/_AddNoteDialogState,1,80,80
+main-2,package:week5_offline_notes/widgets/note_tile.dart/NoteTile,1,48,368
+main-2 minus main-1 (DevTools diff CSV),Sum of CSV rows,4569,420768,
+main-2 minus main-1 (DevTools diff CSV),Project package,1,32,
+main-2 minus main-1 (DevTools diff CSV),package:vector_math/vector_math_64.dart/Matrix4,60,960,10560
+main-2 minus main-1 (DevTools diff CSV),package:week5_offline_notes/pages/note_detail_page.dart/NoteDetailPage,1,32,32
