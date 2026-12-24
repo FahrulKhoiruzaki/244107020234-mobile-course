@@ -2,7 +2,7 @@ name: flutter-ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, praktikum/week-13-ci/main]
   pull_request:
     branches: [main]
   workflow_dispatch:
