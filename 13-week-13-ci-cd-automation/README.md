@@ -23,7 +23,7 @@ Saya memakai **Offline Notes** (nama package `week5_offline_notes`), aplikasi ca
 ├── pubspec.lock         # versi dependensi terkunci
 ├── analysis_options.yaml
 ├── devtools_options.yaml
-├── screenshots/          # tangkapan layar hasil run CI (Bagian 8)
+├── screenshots/          # tangkapan layar hasil run CI (Bagian 9)
 └── .gitignore           # mengecualikan build/, coverage/, .dart_tool/, .idea/, *.iml
 ```
 
@@ -47,7 +47,7 @@ Catatan cakupan: Week 12 mencatat 553/802 (68,95%). Selisih 1 baris ini muncul k
 
 ## 6. Workflow CI/CD dengan GitHub Actions
 
-Saya membuat workflow baru di `.github/workflows/flutter-ci.yml`, terpisah dari workflow lama `ci.yml` yang tidak saya ubah. Workflow ini sudah saya jalankan, dan hasil lengkapnya ada di bagian 8.
+Saya membuat workflow baru di `.github/workflows/flutter-ci.yml`, terpisah dari workflow lama `ci.yml` yang tidak saya ubah. Workflow ini sudah saya jalankan, dan hasil lengkapnya ada di bagian 9.
 
 **Fungsi.** Mengotomasikan pemeriksaan kualitas (format, static analysis, dan test) lalu membangun APK dan AAB release setiap ada `push` ke branch `main` atau `praktikum/week-13-ci/main`, `pull_request` ke branch `main`, serta dapat dipicu manual lewat `workflow_dispatch`.
 
@@ -73,7 +73,22 @@ Saya membuat workflow baru di `.github/workflows/flutter-ci.yml`, terpisah dari 
 
 Kedua upload memakai `if-no-files-found: error` dan `retention-days: 7`.
 
-## 7. Publikasi dan pengelolaan secret
+## 7. Versioning (pemversian)
+
+Versi aplikasi di `pubspec.yaml` saat ini `1.0.0+1`, memakai format `major.minor.patch+build`:
+
+- **major** (`1`) — perubahan besar yang tidak kompatibel dengan versi sebelumnya.
+- **minor** (`0`) — penambahan fitur yang tetap kompatibel.
+- **patch** (`0`) — perbaikan bug.
+- **build number** (`+1`) — dinaikkan satu setiap kali artefak baru diunggah.
+
+Jadi `1.0.0` adalah versi aplikasinya, sedangkan `1` setelah tanda `+` adalah build number.
+
+Contoh versi berikutnya untuk perbaikan aplikasi adalah `1.0.1+2` (nomor *patch* naik satu untuk perbaikan bug, lalu build number naik satu). Ini hanya **contoh** — bukan versi yang sudah saya rilis. Versi aktual di `pubspec.yaml` tetap `1.0.0+1`, dan saya tidak membuat tag maupun release apa pun.
+
+Jika nanti membuat rilis, tag Git seperti `v1.0.1` sebaiknya menunjuk ke commit yang sudah lolos seluruh pemeriksaan CI, supaya tag selalu mewakili build yang terverifikasi.
+
+## 8. Publikasi dan pengelolaan secret
 
 **Artifact belum dipublikasikan ke Play Store.** APK dan AAB yang diunggah hanyalah hasil build untuk memvalidasi pipeline. Aplikasi ini tidak menambahkan signing release; build `--release` memakai kunci debug bawaan template Flutter. Karena itu APK/AAB hasil CI **tidak boleh dianggap** aplikasi siap rilis ke Play Store.
 
@@ -81,9 +96,9 @@ Kedua upload memakai `if-no-files-found: error` dan `retention-days: 7`.
 
 **Risiko keamanan.** Menyimpan keystore, kata sandi, atau token di repository berarti siapa pun yang bisa membaca repository dapat menandatangani aplikasi atas nama kita atau menyalahgunakan token. Karena itu workflow ini tidak memakai secret apa pun, tidak menyertakan keystore, dan `permissions` dibatasi ke `contents: read`.
 
-Workflow ini sudah saya jalankan lewat GitHub Actions (hasilnya ada di bagian 8). APK dan AAB berhasil dibangun lewat pipeline, tetapi tetap hanya untuk memvalidasi pipeline — bukan untuk rilis ke Play Store.
+Workflow ini sudah saya jalankan lewat GitHub Actions (hasilnya ada di bagian 9). APK dan AAB berhasil dibangun lewat pipeline, tetapi tetap hanya untuk memvalidasi pipeline — bukan untuk rilis ke Play Store.
 
-## 8. Bukti menjalankan workflow di GitHub Actions
+## 9. Bukti menjalankan workflow di GitHub Actions
 
 Workflow `flutter-ci` sudah berhasil saya jalankan di GitHub Actions. Run #1 selesai dengan status **success** dalam waktu 4 menit 50 detik. Semua gambar di bawah adalah tangkapan layar asli dari browser Chrome pada run Week 13 (bukan dari Week 12).
 
