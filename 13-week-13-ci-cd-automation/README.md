@@ -23,6 +23,7 @@ Saya memakai **Offline Notes** (nama package `week5_offline_notes`), aplikasi ca
 ├── pubspec.lock         # versi dependensi terkunci
 ├── analysis_options.yaml
 ├── devtools_options.yaml
+├── screenshots/          # tangkapan layar hasil run CI (Bagian 8)
 └── .gitignore           # mengecualikan build/, coverage/, .dart_tool/, .idea/, *.iml
 ```
 
@@ -46,9 +47,9 @@ Catatan cakupan: Week 12 mencatat 553/802 (68,95%). Selisih 1 baris ini muncul k
 
 ## 6. Workflow CI/CD dengan GitHub Actions
 
-Saya membuat workflow baru di `.github/workflows/flutter-ci.yml`, terpisah dari workflow lama `ci.yml` yang tidak saya ubah. Workflow ini **belum dijalankan**; bagian berikut menjelaskan yang akan dikerjakannya.
+Saya membuat workflow baru di `.github/workflows/flutter-ci.yml`, terpisah dari workflow lama `ci.yml` yang tidak saya ubah. Workflow ini sudah saya jalankan, dan hasil lengkapnya ada di bagian 8.
 
-**Fungsi.** Mengotomasikan pemeriksaan kualitas (format, static analysis, dan test) lalu membangun APK dan AAB release setiap ada `push` atau `pull_request` ke branch `main`, serta dapat dipicu manual lewat `workflow_dispatch`.
+**Fungsi.** Mengotomasikan pemeriksaan kualitas (format, static analysis, dan test) lalu membangun APK dan AAB release setiap ada `push` ke branch `main` atau `praktikum/week-13-ci/main`, `pull_request` ke branch `main`, serta dapat dipicu manual lewat `workflow_dispatch`.
 
 **Keamanan dan efisiensi.**
 
@@ -80,16 +81,58 @@ Kedua upload memakai `if-no-files-found: error` dan `retention-days: 7`.
 
 **Risiko keamanan.** Menyimpan keystore, kata sandi, atau token di repository berarti siapa pun yang bisa membaca repository dapat menandatangani aplikasi atas nama kita atau menyalahgunakan token. Karena itu workflow ini tidak memakai secret apa pun, tidak menyertakan keystore, dan `permissions` dibatasi ke `contents: read`.
 
-Sejauh ini saya **belum** menjalankan workflow di GitHub Actions dan **belum** membuat APK/AAB lewat pipeline. Semua hasil validasi lokal ada di bagian 5.
+Workflow ini sudah saya jalankan lewat GitHub Actions (hasilnya ada di bagian 8). APK dan AAB berhasil dibangun lewat pipeline, tetapi tetap hanya untuk memvalidasi pipeline — bukan untuk rilis ke Play Store.
 
 ## 8. Bukti menjalankan workflow di GitHub Actions
 
-Workflow `flutter-ci` **belum dijalankan**, jadi bagian ini masih kosong. Setelah workflow berhasil saya jalankan di GitHub Actions, saya akan menambahkan tangkapan layar asli dari tab *Actions* di tempat-tempat berikut. Semua gambar diambil dari run Week 13, bukan dari screenshot Week 12.
+Workflow `flutter-ci` sudah berhasil saya jalankan di GitHub Actions. Run #1 selesai dengan status **success** dalam waktu 4 menit 50 detik. Semua gambar di bawah adalah tangkapan layar asli dari browser Chrome pada run Week 13 (bukan dari Week 12).
 
-- **Run workflow** — daftar run `flutter-ci` beserta status selesai/gagalnya.
-- **Format, analyze, dan test** — log `dart format`, `flutter analyze --fatal-infos`, dan `flutter test --coverage` yang lulus.
-- **Build APK** — log `flutter build apk --release`.
-- **Build AAB** — log `flutter build appbundle --release`.
-- **Artifact** — halaman artifact yang memuat `app-release-apk` dan `app-release-aab`.
+**Daftar run.** Tab *Actions* untuk workflow `flutter-ci` menampilkan satu run yang berhasil, dipicu oleh push commit `5f872d9` ke branch `praktikum/week-13-ci/main`.
 
-Tangkapan layar untuk tiap poin akan saya letakkan tepat setelah penjelasan yang berkaitan, setelah prosesnya benar-benar dijalankan.
+![Daftar run workflow flutter-ci](screenshots/run-list.png)
+
+*Gambar 1. Daftar run workflow flutter-ci dengan status success.*
+
+**Ringkasan run.** Halaman ringkasan menampilkan status *Success*, total durasi run, job `Format, analyze, test, dan build Android` yang lulus, dan jumlah artifact (2).
+
+![Ringkasan run](screenshots/run-summary.png)
+
+*Gambar 2. Ringkasan run: status Success, job lulus, dan 2 artifact.*
+
+**Langkah-langkah pipeline.** Halaman job menampilkan seluruh langkah berstatus hijau/sukses, mulai dari `Checkout`, pemasangan Flutter, sampai `Upload AAB artifact`.
+
+![Semua langkah job](screenshots/job-steps.png)
+
+*Gambar 3. Seluruh langkah pipeline berstatus success (centang hijau).*
+
+**Pemeriksaan kualitas.** Langkah `Check formatting`, `Analyze`, dan `Run tests (dengan coverage)` lulus.
+
+![Langkah format, analyze, dan test](screenshots/step-format-analyze-test.png)
+
+*Gambar 4. Langkah format, analyze, dan test lulus.*
+
+Dari log terlihat hasilnya: `dart format` mengembalikan 0 file berubah, `flutter analyze --fatal-infos` mencetak `No issues found!`, dan `flutter test --coverage` mencetak `🎉 55 tests passed.` (55 test lulus, 0 gagal).
+
+**Build APK.** Langkah `Build APK (release)` lulus dan menghasilkan `build/app/outputs/flutter-apk/app-release.apk`.
+
+![Langkah build APK](screenshots/step-build-apk.png)
+
+*Gambar 5. Langkah build APK (release) lulus.*
+
+**Build AAB.** Langkah `Build App Bundle (release)` lulus dan menghasilkan `build/app/outputs/bundle/release/app-release.aab`.
+
+![Langkah build AAB](screenshots/step-build-aab.png)
+
+*Gambar 6. Langkah build App Bundle (AAB, release) lulus.*
+
+**Upload artifact.** Langkah `Upload APK artifact` dan `Upload AAB artifact` lulus.
+
+![Langkah upload artifact](screenshots/step-upload-artifacts.png)
+
+*Gambar 7. Langkah upload artifact APK dan AAB lulus.*
+
+**Daftar artifact.** Tabel artifact menampilkan `app-release-apk` (26,5 MB) dan `app-release-aab` (55,5 MB) beserta digest SHA-256 masing-masing.
+
+![Tabel artifact APK dan AAB](screenshots/artifacts.png)
+
+*Gambar 8. Daftar artifact hasil build: APK dan AAB beserta ukurannya.*
